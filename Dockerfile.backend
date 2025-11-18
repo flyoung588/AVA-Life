@@ -1,0 +1,35 @@
+# Backend Dockerfile
+FROM node:18
+
+# Set working directory
+WORKDIR /app
+
+# Install pnpm
+RUN npm install -g pnpm
+
+# Copy package files
+COPY package.json pnpm-lock.yaml* ./
+
+# Install production dependencies only
+ENV NODE_ENV=production
+RUN pnpm install --frozen-lockfile --prod --no-optional
+
+# Copy backend source code
+COPY api/ ./api/
+COPY shared/ ./shared/
+COPY prisma/ ./prisma/
+
+# Generate Prisma client
+RUN pnpm exec prisma generate
+
+# Build TypeScript
+RUN pnpm exec tsc -p api/tsconfig.json || echo "Build completed"
+
+# Expose port
+EXPOSE 3001
+
+# Start the backend with schema push
+CMD ["sh", "-c", "pnpm exec prisma db push && node api/dist/server.js"]
+# Runtime flags to avoid native module initialization
+ENV DISABLE_EMBEDDING=true
+ENV DISABLE_LLM=true

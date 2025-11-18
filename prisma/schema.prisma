@@ -1,0 +1,184 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Perception Engine Models
+model PerceptionEvent {
+  id          String   @id @default(uuid())
+  timestamp   DateTime @default(now())
+  platform    String
+  text        String
+  embedding   Float[]
+  sentiment   Float?
+  emotion     String?
+  language    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  
+  @@index([timestamp])
+  @@index([platform])
+}
+
+model PerceptionVector {
+  id                String   @id @default(uuid())
+  timestamp         DateTime @default(now())
+  emotionEnergy     Float
+  surgeType         String   // "spike", "shift", "stream"
+  velocity          Float
+  geoDistribution   Json?
+  sampleTexts       Json[]
+  dominantTopics    Json[]
+  createdAt         DateTime @default(now())
+  
+  @@index([timestamp])
+}
+
+// Persona Models
+model PersonaState {
+  id        String   @id @default(uuid())
+  timestamp DateTime @default(now())
+  
+  // Five vectors representation
+  languageVector  Json // {metaphor_density, cadence, complexity}
+  affectVector    Json // {empathy, warmth, containment}
+  valueVector     Json // {prioritize_resonance, avoid_polarity}
+  willVector      Json // {resonance_weight, attention_weight, creation_weight}
+  evolutionVector Json // {drift_direction, plasticity}
+  
+  isCurrent   Boolean  @default(false)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  
+  @@index([timestamp])
+  @@index([isCurrent])
+}
+
+// Doc-compliant Persona models
+model Persona {
+  id         String   @id @default(uuid())
+  name       String   @default("AVA")
+  baseline   Json
+  short_term Json     @default("{}")
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+}
+
+model PersonaAudit {
+  id         Int      @id @default(autoincrement())
+  persona_id String
+  change     Json
+  reason     String
+  source     String
+  created_at DateTime @default(now())
+}
+
+// Behavior Models
+model StrategyFragment {
+  id          String   @id @default(uuid())
+  name        String
+  platform    String[]
+  triggers    String[]
+  examples    String[]
+  template    String
+  priority    Float    @default(0.5)
+  wins        Int      @default(0)
+  trials      Int      @default(0)
+  winRate     Float    @default(0.0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([priority])
+  @@index([isActive])
+}
+
+model BehaviorCandidate {
+  id          String   @id @default(uuid())
+  content     String
+  metadata    Json?
+  prediction  Json? // {engagement, resonance_score}
+  personaId   String?
+  perceptionId String?
+  createdAt   DateTime @default(now())
+  
+  @@index([createdAt])
+}
+
+// Publisher Models
+model PublishedContent {
+  id          String   @id @default(uuid())
+  candidateId String
+  platform    String
+  platformId  String?
+  content     String
+  metadata    Json?
+  status      String   @default("published") // published, failed, deleted
+  publishedAt DateTime @default(now())
+  
+  @@index([platform])
+  @@index([publishedAt])
+}
+
+// Feedback Models
+model Feedback {
+  id              String   @id @default(uuid())
+  contentId       String
+  platform        String
+  impressions     Int      @default(0)
+  likes           Int      @default(0)
+  shares          Int      @default(0)
+  comments        Int      @default(0)
+  sentimentScore  Float?
+  resonanceScore  Float?
+  rawData         Json?
+  collectedAt     DateTime @default(now())
+  
+  @@index([contentId])
+  @@index([platform])
+}
+
+// Evolution Models
+model EvolutionLog {
+  id          String   @id @default(uuid())
+  type        String   // "fragment_priority", "persona_vector"
+  entityId    String   // fragment id or persona id
+  field       String   // which field was changed
+  oldValue    Float
+  newValue    Float
+  delta       Float
+  reason      String   // why this change happened
+  feedbackId  String?
+  createdAt   DateTime @default(now())
+  
+  @@index([type])
+  @@index([entityId])
+  @@index([createdAt])
+}
+
+// User Models (for session management)
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String   @unique
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserSession {
+  id        String   @id @default(uuid())
+  userId    String
+  context   Json?    // user context for personalization
+  timestamp DateTime @default(now())
+  
+  @@index([userId])
+  @@index([timestamp])
+}
